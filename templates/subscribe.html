@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Choose a plan — Suds &amp; Co.</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://js.stripe.com/v3/"></script>
+</head>
+<body>
+  <nav class="nav">
+    <div class="logo">suds<span>&amp;co</span></div>
+    <div><a href="/">Home</a><a href="/dashboard">Dashboard</a></div>
+  </nav>
+
+  <section class="hero" style="padding-bottom:2vh">
+    <div class="eyebrow">Step 1</div>
+    <h1 style="font-size:36px">Pick your plan</h1>
+  </section>
+
+  <div id="plans" class="plans">Loading plans…</div>
+
+  <section class="hero" style="padding-top:2vh">
+    <div class="eyebrow">Step 2</div>
+    <h1 style="font-size:36px">Create your account</h1>
+  </section>
+
+  <form class="card" id="signup-form" style="margin:0 6vw 10vh">
+    <label>Full name</label>
+    <input type="text" id="name" required />
+
+    <label>Email</label>
+    <input type="email" id="email" required />
+
+    <label>Password</label>
+    <input type="password" id="password" required />
+
+    <label>Selected plan</label>
+    <select id="plan_id" required></select>
+
+    <div id="card-element" style="margin-bottom:18px;padding:10px;border:1px solid #d8d3c6;border-radius:4px;"></div>
+
+    <button type="submit" class="btn btn-accent">Subscribe</button>
+    <div id="message"></div>
+  </form>
+
+  <script>
+    const API = "/api";
+    let plans = [];
+    let stripe, elements, cardElement;
+
+    // Stripe.js init — replace with your real publishable key
+    try {
+      stripe = Stripe("pk_test_REPLACE_WITH_YOUR_PUBLISHABLE_KEY");
+      elements = stripe.elements();
+      cardElement = elements.create("card");
+      cardElement.mount("#card-element");
+    } catch (e) {
+      document.getElementById("card-element").innerText = "Stripe.js not configured yet.";
+    }
+
+    async function loadPlans() {
+      const res = await fetch(`${API}/plans/`);
+      plans = await res.json();
+      const container = document.getElementById("plans");
+      const select = document.getElementById("plan_id");
+      container.innerHTML = "";
+      select.innerHTML = "";
+      plans.forEach(p => {
+        container.innerHTML += `
+          <div class="plan-card">
+            <div class="freq">${p.frequency}</div>
+            <h3>${p.name}</h3>
+            <div class="price">$${p.price}<span>/${p.frequency}</span></div>
+            <p class="desc">${p.description}</p>
+          </div>`;
+        select.innerHTML += `<option value="${p.id}">${p.name} — $${p.price}</option>`;
+      });
+    }
+    loadPlans();
+
+    document.getElementById("signup-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("message");
+      msg.textContent = "Creating your account…";
+
+      const signupRes = await fetch(`${API}/auth/signup`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: document.getElementById("name").value,
+          email: document.getElementById("email").value,
+          password: document.getElementById("password").value,
+        }),
+      });
+      const signupData = await signupRes.json();
+      if (!signupRes.ok) { msg.textContent = signupData.error; return; }
+
+      localStorage.setItem("token", signupData.access_token);
+      msg.textContent = "Setting up your subscription…";
+
+      const subRes = await fetch(`${API}/subscriptions/subscribe`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${signupData.access_token}`,
+        },
+        body: JSON.stringify({ plan_id: document.getElementById("plan_id").value }),
+      });
+      const subData = await subRes.json();
+      if (!subRes.ok) { msg.textContent = subData.error; return; }
+
+      // Confirm the card payment using Stripe Elements
+      if (stripe && subData.client_secret) {
+        const { error } = await stripe.confirmCardPayment(subData.client_secret, {
+          payment_method: { card: cardElement },
+        });
+        if (error) { msg.textContent = error.message; return; }
+      }
+
+      msg.textContent = "You're all set! Redirecting…";
+      setTimeout(() => (window.location.href = "/dashboard"), 1200);
+    });
+  </script>
+</body>
+</html>

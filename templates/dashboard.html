@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Dashboard — Suds &amp; Co.</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <nav class="nav">
+    <div class="logo">suds<span>&amp;co</span></div>
+    <div><a href="/">Home</a><a href="/subscribe">Plans</a></div>
+  </nav>
+
+  <section class="hero" style="padding-bottom:2vh">
+    <div class="eyebrow">Your account</div>
+    <h1 style="font-size:36px">Dashboard</h1>
+  </section>
+
+  <div style="padding:0 6vw 4vh" id="sub-info">Loading…</div>
+
+  <div style="padding:0 6vw 10vh">
+    <button class="btn btn-primary" id="new-order-btn">Schedule next pickup</button>
+    <h3 style="margin-top:40px;font-family:Georgia,serif">Order history</h3>
+    <div id="orders">Loading…</div>
+  </div>
+
+  <script>
+    const API = "/api";
+    const token = localStorage.getItem("token");
+
+    async function authed(path, opts = {}) {
+      opts.headers = { ...(opts.headers || {}), Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+      return fetch(`${API}${path}`, opts);
+    }
+
+    async function loadSubscription() {
+      const res = await authed("/subscriptions/me");
+      const data = await res.json();
+      const el = document.getElementById("sub-info");
+      if (!data.subscription) {
+        el.innerHTML = `No active plan yet. <a href="/subscribe">Choose one →</a>`;
+        return;
+      }
+      const s = data.subscription;
+      el.innerHTML = `
+        <p><strong>${s.plan.name}</strong> — $${s.plan.price}/${s.plan.frequency}
+        &nbsp; <span class="status-pill status-${s.status}">${s.status}</span></p>
+        <p style="color:#7a8389;font-size:14px">Renews: ${s.current_period_end ? new Date(s.current_period_end).toLocaleDateString() : "—"}</p>
+      `;
+    }
+
+    async function loadOrders() {
+      const res = await authed("/orders/me");
+      const orders = await res.json();
+      const el = document.getElementById("orders");
+      if (!orders.length) { el.innerHTML = "<p>No orders yet.</p>"; return; }
+      el.innerHTML = orders.map(o => `
+        <div class="order-row">
+          <span>Pickup: ${o.pickup_date ? new Date(o.pickup_date).toLocaleDateString() : "—"}</span>
+          <span class="status-pill status-active">${o.status}</span>
+        </div>`).join("");
+    }
+
+    document.getElementById("new-order-btn").addEventListener("click", async () => {
+      await authed("/orders/create", { method: "POST" });
+      loadOrders();
+    });
+
+    if (!token) {
+      document.getElementById("sub-info").innerHTML = `Please <a href="/subscribe">sign up</a> first.`;
+    } else {
+      loadSubscription();
+      loadOrders();
+    }
+  </script>
+</body>
+</html>
