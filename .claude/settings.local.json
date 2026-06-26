@@ -1,8 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(git -C /Users/unimk/Downloads/laundry_app status)",
-      "Bash(gh repo *)"
-    ]
-  }
-}
