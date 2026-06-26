@@ -1,7 +1,6 @@
 """Seeds default plans on first run (only if table is empty)."""
 
-from app import db
-from models import Plan
+from models import db, Plan
 
 
 def seed_plans():

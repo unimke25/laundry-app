@@ -14,12 +14,8 @@ Run locally:
 
 import os
 from flask import Flask, render_template
-from flask_sqlalchemy import SQLAlchemy
-from flask_jwt_extended import JWTManager
 from flask_cors import CORS
-
-db = SQLAlchemy()
-jwt = JWTManager()
+from extensions import db, jwt
 
 
 def create_app():

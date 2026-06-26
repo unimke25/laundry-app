@@ -17,7 +17,7 @@ from datetime import datetime
 from flask import Blueprint, request, jsonify, current_app
 import stripe
 
-from app import db
+from extensions import db
 from models import Subscription
 
 webhooks_bp = Blueprint("webhooks", __name__)

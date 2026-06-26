@@ -9,7 +9,7 @@ Order           -> a single pickup/wash/delivery cycle tied to a Subscription
 """
 
 from datetime import datetime
-from app import db
+from extensions import db
 
 
 class User(db.Model):
